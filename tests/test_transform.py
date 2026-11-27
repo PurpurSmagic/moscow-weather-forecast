@@ -52,8 +52,17 @@ def test_project_layers():
     assert set(schemas) == {"staging", "core", "mart"}
     assert {"openmeteo_daily", "meteostat_daily", "quarantine"} <= schemas["staging"]
     assert {"fact_weather_daily", "dim_station", "dim_date", "dim_weather_code"} <= schemas["core"]
-    marts = {"weather_daily", "forecast_latest", "climate_norm", "forecast_error", "model_quality"}
-    assert schemas["mart"] == marts
+    marts = {
+        "weather_daily",
+        "forecast_latest",
+        "climate_norm",
+        "forecast_error",
+        "model_quality",
+        "heating_season",
+    }
+    # Представления для операционного дашборда Grafana
+    ops = {"ops_sources", "ops_loads", "ops_runs", "ops_checks"}
+    assert schemas["mart"] == marts | ops
 
 
 # --- на базе ----------------------------------------------------------------------

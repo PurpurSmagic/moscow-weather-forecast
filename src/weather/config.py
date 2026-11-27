@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -140,6 +140,8 @@ class Settings:
     sources: SourcesSettings
     processing: ProcessingSettings
     models: ModelSettings
+    # Время ежедневного запуска по расписанию (команда schedule)
+    schedule_at: time
     log_level: str
     config_path: Path
     # Полное содержимое YAML — для разделов, которые появятся на следующих этапах
@@ -185,6 +187,7 @@ def load_settings(
         sources=_sources_settings(_section(data, "sources")),
         processing=_processing_settings(_section(data, "processing")),
         models=_model_settings(_section(data, "forecast"), history_start),
+        schedule_at=_schedule_time(_section(data, "schedule")),
         log_level=_log_level(environ),
         config_path=path,
         raw=data,
@@ -300,6 +303,19 @@ def _timezone(section: Mapping[str, Any]) -> str:
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ConfigError(f"Неизвестный часовой пояс: {name!r}") from exc
     return name
+
+
+def _schedule_time(section: Mapping[str, Any]) -> time:
+    value = _require(section, "daily_at", "schedule")
+    # Без кавычек YAML читает 07:00 как число минут (420), поэтому время — только строкой
+    try:
+        if not isinstance(value, str):
+            raise ValueError
+        return time.fromisoformat(value).replace(second=0, microsecond=0)
+    except ValueError as exc:
+        raise ConfigError(
+            f'schedule.daily_at: ожидается время "ЧЧ:ММ" в кавычках, получено {value!r}'
+        ) from exc
 
 
 def _heating_rule(section: Mapping[str, Any]) -> HeatingRule:

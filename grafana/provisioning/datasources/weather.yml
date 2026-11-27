@@ -1,0 +1,20 @@
+# Источник данных для дашбордов — та же база PostgreSQL, что у приложения.
+# Значения ${...} Grafana берёт из переменных окружения контейнера (их задаёт docker-compose.yml).
+apiVersion: 1
+
+datasources:
+  - name: Погода (PostgreSQL)
+    uid: weather-db
+    type: grafana-postgresql-datasource
+    url: ${POSTGRES_HOST}:${POSTGRES_PORT}
+    user: ${POSTGRES_USER}
+    isDefault: true
+    editable: false
+    jsonData:
+      database: ${POSTGRES_DB}
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+      timeInterval: 1d
+    secureJsonData:
+      password: ${POSTGRES_PASSWORD}

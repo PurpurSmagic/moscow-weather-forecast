@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import pytest
@@ -28,6 +28,7 @@ def test_project_config_loads():
     assert settings.forecast_horizon_days == 7
     assert settings.heating.threshold_c == 8.0
     assert settings.heating.consecutive_days == 5
+    assert settings.schedule_at == time(7, 0)
 
 
 def test_database_settings_from_environment():
@@ -64,6 +65,8 @@ def test_config_path_from_environment(tmp_path):
         ({"project__timezone": "Moscow/Mars"}, "часовой пояс"),
         ({"forecast__models": ["arima"]}, "неизвестные модели"),
         ({"forecast__test_from": "2010-01-01"}, "validation_from < test_from"),
+        ({"schedule__daily_at": "7 утра"}, "ЧЧ:ММ"),
+        ({"schedule__daily_at": 420}, "в кавычках"),
     ],
 )
 def test_invalid_values_rejected(tmp_path, overrides, message):

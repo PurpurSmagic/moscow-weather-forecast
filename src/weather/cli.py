@@ -1,6 +1,7 @@
 """Командная строка проекта.
 
 python -m weather run       — полный цикл: миграции, загрузка, обработка, прогноз
+python -m weather schedule  — запускать полный цикл каждый день в заданное время
 python -m weather migrate   — применить новые миграции схемы БД
 python -m weather ingest    — загрузить новые данные из источников
 python -m weather transform — обработать данные: raw -> staging -> core -> mart (dbt build)
@@ -43,6 +44,10 @@ def main(argv: list[str] | None = None) -> int:
 
     run = commands.add_parser("run", help="полный цикл: миграции, загрузка, обработка данных и прогноз")
     run.add_argument("--trigger", choices=("manual", "schedule"), default="manual", help="кто запустил")
+
+    commands.add_parser(
+        "schedule", help="запускать полный цикл каждый день в заданное время (schedule.daily_at)"
+    )
 
     commands.add_parser("migrate", help="применить новые миграции схемы БД")
 
@@ -88,6 +93,7 @@ def main(argv: list[str] | None = None) -> int:
 
     handlers = {
         "run": cmd_run,
+        "schedule": cmd_schedule,
         "migrate": cmd_migrate,
         "ingest": cmd_ingest,
         "transform": cmd_transform,
@@ -130,6 +136,19 @@ def cmd_run(settings: Settings, args: argparse.Namespace) -> int:
     # Прогноз по свежим данным; после него обновляются витрины с прогнозами
     forecast_code = cmd_forecast(settings, args)
     return ingest_code or transform_code or forecast_code
+
+
+def cmd_schedule(settings: Settings, args: argparse.Namespace) -> int:
+    from weather.scheduler import run_daily
+
+    def job() -> int:
+        # Настройки перечитываются перед каждым запуском: изменения в settings.yaml
+        # подхватываются без перезапуска сервиса (кроме самого времени запуска)
+        current = load_settings(args.config)
+        return cmd_run(current, argparse.Namespace(config=args.config, trigger="schedule"))
+
+    run_daily(job, settings.schedule_at, settings.timezone)
+    return 0
 
 
 def _evaluated(settings: Settings) -> bool:

@@ -1,0 +1,12 @@
+# Дашборды загружаются из JSON-файлов в каталоге grafana/dashboards (в контейнере — /etc/grafana/dashboards).
+apiVersion: 1
+
+providers:
+  - name: weather
+    folder: Погода в Москве
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /etc/grafana/dashboards

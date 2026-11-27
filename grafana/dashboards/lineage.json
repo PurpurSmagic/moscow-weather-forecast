@@ -1,0 +1,718 @@
+{
+  "uid": "weather-lineage",
+  "title": "Происхождение данных",
+  "description": "Цепочка для показателя «условие начала отопления»: от витрины до исходного ответа источника",
+  "tags": [
+    "погода",
+    "происхождение"
+  ],
+  "timezone": "Europe/Moscow",
+  "editable": false,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true,
+    "quick_ranges": [
+      {
+        "from": "now-30d",
+        "to": "now+8d",
+        "display": "30 дней и прогноз"
+      },
+      {
+        "from": "now-90d",
+        "to": "now+8d",
+        "display": "90 дней и прогноз"
+      },
+      {
+        "from": "now-1y",
+        "to": "now+8d",
+        "display": "Год и прогноз"
+      }
+    ]
+  },
+  "refresh": "",
+  "schemaVersion": 41,
+  "version": 1,
+  "fiscalYearStartMonth": 0,
+  "weekStart": "monday",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "погода"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "title": "Дашборды"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "day",
+        "label": "Дата (ГГГГ-ММ-ДД)",
+        "description": "Пусто — последний день с данными",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "text",
+      "title": "Откуда взялось значение на дашборде",
+      "options": {
+        "mode": "markdown",
+        "content": "Цепочка для показателя **«условие начала отопления»** за выбранный день (фильтр «Дата», пусто — последний день с данными):\n\n**Источник** (Meteostat, Open-Meteo) → **загрузка** (команда ingest, журнал `meta.load_log`) → **слой raw** (исходный ответ или файл целиком) → **обработка dbt** (разбор, карантин, сведение источников) → **слой core** (`core.fact_weather_daily`, все версии записи) → **витрина** (`mart.weather_daily`) → **показатель** `heating_condition_met` → дашборд «Погода и отопление в Москве».\n\nТаблицы ниже идут по этой цепочке сверху вниз. Схема зависимостей всех таблиц — в документации dbt (`python -m weather docs`)."
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "1. Витрина и показатель: mart.weather_daily",
+      "description": "Строка витрины, из которой дашборд берёт показатель.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select to_char(obs_date, 'DD.MM.YYYY') as \"Дата\", temp_mean as \"t ср, °C\", case temp_source when 'station' then 'станция' else 'Open-Meteo с поправкой' end as \"Откуда температура\", cold_streak_days as \"Дней подряд ниже +8 °C\", case when heating_condition_met then 'выполнено' else 'не выполнено' end as \"Условие отопления\" from mart.weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily)))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "2. Ядро: core.fact_weather_daily — все версии записи",
+      "description": "Сведённая запись из двух источников. Если источник уточнял данные, здесь несколько версий: у текущей «Действовала до» пусто.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select to_char(valid_from, 'DD.MM.YYYY HH24:MI') as \"Действует с\", to_char(valid_to, 'DD.MM.YYYY HH24:MI') as \"Действовала до\", temp_mean as \"t ср, °C\", case temp_source when 'station' then 'станция' else 'Open-Meteo с поправкой' end as \"Откуда температура\", temp_mean_station as \"Станция, °C\", temp_mean_openmeteo as \"Open-Meteo, °C\", transform_run_id as \"Обработка №\", openmeteo_response_id as \"Ответ Open-Meteo №\", meteostat_file_id as \"Файл Meteostat №\" from core.fact_weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily))) order by valid_from"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Действует с"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Действовала до"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t ср, °C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Откуда температура"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Станция, °C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Open-Meteo, °C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Обработка №"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "3а. Сырые данные: ответ Open-Meteo (raw.openmeteo_archive)",
+      "description": "Ответ API, сохранённый целиком, и значение температуры за этот день прямо из JSON (поле daily.temperature_2m_mean).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select r.response_id as \"Ответ №\", r.load_id as \"Загрузка №\", to_char(r.fetched_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Получен\", to_char(r.period_from, 'DD.MM.YYYY') || ' … ' || to_char(r.period_to, 'DD.MM.YYYY') as \"Период запроса\", (r.payload -> 'daily' -> 'temperature_2m_mean' ->> (t.n - 1)::int) as \"Значение в JSON\" from raw.openmeteo_archive r cross join lateral jsonb_array_elements_text(r.payload -> 'daily' -> 'time') with ordinality as t (day, n) where r.response_id in (select openmeteo_response_id from core.fact_weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily)))) and t.day = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily)))::text"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ответ №"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Загрузка №"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Получен"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Период запроса"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "3б. Сырые данные: файл Meteostat (raw.meteostat_file)",
+      "description": "Годовой CSV-файл станции и строка за этот день как есть. Колонки: год, месяц, день, температура, её источник, минимум, максимум и т. д.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select m.file_id as \"Файл №\", m.load_id as \"Загрузка №\", to_char(m.fetched_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Получен\", m.year as \"Год\", l.line as \"Строка файла за этот день\" from raw.meteostat_file m cross join lateral string_to_table(m.content, E'\\n') as l (line) where m.file_id in (select meteostat_file_id from core.fact_weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily)))) and l.line like extract(year from (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily))))::int || ',' || extract(month from (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily))))::int || ',' || extract(day from (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily))))::int || ',%'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Файл №"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Загрузка №"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Получен"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Год"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "4. Загрузка: meta.load_log",
+      "description": "Запуски загрузки, которые получили эти ответ и файл.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select l.load_id as \"Загрузка №\", case l.source_code when 'openmeteo_archive' then 'Open-Meteo · история' when 'openmeteo_forecast' then 'Open-Meteo · прогноз' else 'Meteostat · станция' end as \"Источник\", to_char(l.started_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Начало\", case l.status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else l.status end as \"Результат\", to_char(l.period_from, 'DD.MM.YYYY') || ' … ' || to_char(l.period_to, 'DD.MM.YYYY') as \"Период\" from meta.load_log l where l.load_id in (select load_id from raw.openmeteo_archive where response_id in (select openmeteo_response_id from core.fact_weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily)))) union select load_id from raw.meteostat_file where file_id in (select meteostat_file_id from core.fact_weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily))))) order by l.load_id"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "успешно": {
+                        "color": "#1baf7a",
+                        "index": 0
+                      },
+                      "без изменений": {
+                        "color": "#8e8e8e",
+                        "index": 1
+                      },
+                      "частично": {
+                        "color": "#eda100",
+                        "index": 2
+                      },
+                      "ошибка": {
+                        "color": "#e34948",
+                        "index": 3
+                      },
+                      "идёт": {
+                        "color": "#2a78d6",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Загрузка №"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Источник"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Начало"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 5
+      }
+    },
+    {
+      "type": "table",
+      "title": "5. Обработка: meta.transform_run",
+      "description": "Запуски обработки dbt, которые создали версии записи в core.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select t.transform_run_id as \"Обработка №\", to_char(t.started_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Начало\", round(extract(epoch from t.finished_at - t.started_at)::numeric, 1) as \"Секунд\", case t.status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else t.status end as \"Результат\" from meta.transform_run t where t.transform_run_id in (select transform_run_id from core.fact_weather_daily where obs_date = (select coalesce(nullif('$day', '')::date, (select max(obs_date) from mart.weather_daily)))) order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "успешно": {
+                        "color": "#1baf7a",
+                        "index": 0
+                      },
+                      "без изменений": {
+                        "color": "#8e8e8e",
+                        "index": 1
+                      },
+                      "частично": {
+                        "color": "#eda100",
+                        "index": 2
+                      },
+                      "ошибка": {
+                        "color": "#e34948",
+                        "index": 3
+                      },
+                      "идёт": {
+                        "color": "#2a78d6",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Секунд"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 5
+      }
+    }
+  ]
+}

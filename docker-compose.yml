@@ -10,6 +10,8 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-weather}
       POSTGRES_USER: ${POSTGRES_USER:-weather}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+    # Время в базе — московское (иначе PostgreSQL в контейнере работает по UTC)
+    command: ["postgres", "-c", "timezone=Europe/Moscow"]
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:
@@ -20,10 +22,11 @@ services:
       timeout: 5s
       retries: 20
 
+  # Разовый полный цикл при запуске: миграции, загрузка, обработка, прогноз
   app:
     build: .
     image: moscow-weather-app:latest
-    environment:
+    environment: &app-env
       POSTGRES_HOST: db
       POSTGRES_PORT: "5432"
       POSTGRES_DB: ${POSTGRES_DB:-weather}
@@ -39,5 +42,54 @@ services:
       - ./config:/app/config:ro
     command: ["python", "-m", "weather", "run"]
 
+  # Тот же полный цикл каждый день по расписанию (время — schedule.daily_at в config/settings.yaml)
+  scheduler:
+    image: moscow-weather-app:latest
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
+    volumes:
+      - ./config:/app/config:ro
+    command: ["python", "-m", "weather", "schedule"]
+
+  # Дашборды: http://localhost:3000 (просмотр без входа; админ — GRAFANA_ADMIN_USER / GRAFANA_ADMIN_PASSWORD)
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    environment:
+      # Подключение к базе для grafana/provisioning/datasources/weather.yml
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-weather}
+      POSTGRES_USER: ${POSTGRES_USER:-weather}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      # Смотреть дашборды можно без входа (только просмотр)
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_USERS_DEFAULT_LANGUAGE: ru-RU
+      GF_USERS_DEFAULT_THEME: light
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/weather.json
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
 volumes:
   pgdata:
+  grafana-data:

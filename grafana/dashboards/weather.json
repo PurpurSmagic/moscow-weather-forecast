@@ -1,0 +1,1251 @@
+{
+  "uid": "weather-zhkh",
+  "title": "Погода и отопление в Москве",
+  "description": "Предметный дашборд для специалиста ЖКХ: температура, прогноз, условие начала отопления и риск гололёда",
+  "tags": [
+    "погода",
+    "ЖКХ"
+  ],
+  "timezone": "Europe/Moscow",
+  "editable": false,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now+8d"
+  },
+  "timepicker": {
+    "hidden": false,
+    "quick_ranges": [
+      {
+        "from": "now-30d",
+        "to": "now+8d",
+        "display": "30 дней и прогноз"
+      },
+      {
+        "from": "now-90d",
+        "to": "now+8d",
+        "display": "90 дней и прогноз"
+      },
+      {
+        "from": "now-1y",
+        "to": "now+8d",
+        "display": "Год и прогноз"
+      }
+    ]
+  },
+  "refresh": "5m",
+  "schemaVersion": 41,
+  "version": 1,
+  "fiscalYearStartMonth": 0,
+  "weekStart": "monday",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "погода"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "title": "Дашборды"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "model",
+        "label": "Модели на графике",
+        "description": "",
+        "query": "Open-Meteo : openmeteo, LightGBM : lightgbm, Ridge : ridge, как вчера : persistence, норма (модель) : climatology",
+        "multi": true,
+        "includeAll": false,
+        "options": [
+          {
+            "text": "Open-Meteo",
+            "value": "openmeteo",
+            "selected": true
+          },
+          {
+            "text": "LightGBM",
+            "value": "lightgbm",
+            "selected": true
+          },
+          {
+            "text": "Ridge",
+            "value": "ridge",
+            "selected": true
+          },
+          {
+            "text": "как вчера",
+            "value": "persistence",
+            "selected": false
+          },
+          {
+            "text": "норма (модель)",
+            "value": "climatology",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": [
+            "Open-Meteo",
+            "LightGBM",
+            "Ridge"
+          ],
+          "value": [
+            "openmeteo",
+            "lightgbm",
+            "ridge"
+          ]
+        },
+        "hide": 0
+      },
+      {
+        "type": "custom",
+        "name": "main_model",
+        "label": "Модель для решения",
+        "description": "По прогнозу какой модели определять, когда выполнится условие отопления",
+        "query": "Ridge : ridge, LightGBM : lightgbm, Open-Meteo : openmeteo",
+        "multi": false,
+        "includeAll": false,
+        "options": [
+          {
+            "text": "Ridge",
+            "value": "ridge",
+            "selected": true
+          },
+          {
+            "text": "LightGBM",
+            "value": "lightgbm",
+            "selected": false
+          },
+          {
+            "text": "Open-Meteo",
+            "value": "openmeteo",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "Ridge",
+          "value": "ridge"
+        },
+        "hide": 0
+      },
+      {
+        "type": "query",
+        "name": "year",
+        "label": "Год",
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "weather-db"
+        },
+        "query": "select distinct year::text from mart.weather_daily order by 1 desc",
+        "definition": "select distinct year::text from mart.weather_daily order by 1 desc",
+        "refresh": 1,
+        "sort": 0,
+        "multi": false,
+        "includeAll": false,
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Какая была температура?",
+      "description": "Среднесуточная температура за последний день, за который есть данные; линия — последние 30 дней.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select obs_date::timestamp at time zone 'Europe/Moscow' as time, temp_mean as \"Среднесуточная\" from mart.weather_daily where obs_date between (select max(obs_date) from mart.weather_daily) - 30 and (select max(obs_date) from mart.weather_daily) order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2a78d6",
+                "value": null
+              },
+              {
+                "color": "#eb6834",
+                "value": 8
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Теплее нормы?",
+      "description": "Разница между среднесуточной температурой последнего дня и климатической нормой 1991–2020 годов.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select temp_anomaly as \"Отклонение от нормы\" from mart.weather_daily order by obs_date desc limit 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2a78d6",
+                "value": null
+              },
+              {
+                "color": "text",
+                "value": -1
+              },
+              {
+                "color": "#eb6834",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 5,
+        "y": 0,
+        "w": 4,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Сколько дней ниже +8 °C?",
+      "description": "Отопление включают после 5 дней подряд со среднесуточной температурой ниже +8 °C (Правила предоставления коммунальных услуг).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select cold_streak_days as \"Дней подряд\" from mart.weather_daily order by obs_date desc limit 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "#2a78d6",
+                "value": 5
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Пора включать отопление?",
+      "description": "Выполнено ли условие начала отопления на последний день с данными.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select case when heating_condition_met then 'да, условие выполнено' else 'пока нет' end as \"Отопление\" from mart.weather_daily order by obs_date desc limit 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "да, условие выполнено": {
+                  "color": "#2a78d6",
+                  "index": 0
+                },
+                "пока нет": {
+                  "color": "#8e8e8e",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 14,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Когда будет условие?",
+      "description": "Первый день прогноза выбранной модели (фильтр «Модель для решения»), когда серия холодных дней достигнет 5. Серия в прогнозе продолжает фактическую.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select case when (select heating_condition_met from mart.weather_daily order by obs_date desc limit 1) then 'уже выполнено' else coalesce((select (extract(day from min(target_date))::int || ' ' || (array['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[extract(month from min(target_date))::int]) from mart.forecast_latest where model_code = '$main_model' and heating_condition_met), 'не в ближайшие 7 дней') end as \"Дата\""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 19,
+        "y": 0,
+        "w": 5,
+        "h": 5
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Будет ли гололёд?",
+      "description": "Дни прогноза Open-Meteo, когда температура переходит через 0 °C и есть осадки, или ожидаются переохлаждённые осадки. Собственные модели прогнозируют только среднесуточную температуру, поэтому риск считается по Open-Meteo.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select coalesce(string_agg((extract(day from target_date)::int || ' ' || (array['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[extract(month from target_date)::int]), ', ' order by target_date), 'риска нет') as \"Дни с риском\" from mart.forecast_latest where model_code = 'openmeteo' and ice_risk"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 9,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Насколько точен прогноз выбранной модели?",
+      "description": "Средняя абсолютная ошибка модели на тестовом периоде (с 2022 года) по последней оценке качества (команда evaluate). У Open-Meteo такой оценки нет — его прогнозы сравниваются с фактом на дашборде «Работа системы».",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select max(mae) filter (where horizon = 1) as \"Ошибка на 1 сутки\", max(mae) filter (where horizon = 7) as \"Ошибка на 7 суток\" from mart.model_quality where split = 'test' and model_code = '$main_model'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "оценка есть только у своих моделей",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 9,
+        "y": 5,
+        "w": 8,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Когда отопление начиналось раньше?",
+      "description": "Средняя дата, когда осенью выполнялось условие отопления, и дата в этом году.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select (extract(day from make_date(2001, 9, 1) + round(avg(days_after_sep1))::int)::int || ' ' || (array['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[extract(month from make_date(2001, 9, 1) + round(avg(days_after_sep1))::int)::int]) as \"В среднем (1991–2020)\", (select coalesce((extract(day from heating_start)::int || ' ' || (array['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[extract(month from heating_start)::int]), 'ещё нет') from mart.heating_season where year = extract(year from (now() at time zone 'Europe/Moscow')::date)) as \"В этом году\" from mart.heating_season where year between 1991 and 2020"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 17,
+        "y": 5,
+        "w": 7,
+        "h": 4
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Как менялась и как будет меняться температура?",
+      "description": "Факт — среднесуточная температура станции ВДНХ (пропуски заполнены из Open-Meteo с поправкой). Норма — климатическая норма 1991–2020 годов. Прогнозы — последний выпуск выбранных моделей (фильтр «Модели на графике»). Пунктир на +8 °C — порог отопления.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select obs_date::timestamp at time zone 'Europe/Moscow' as time, 'Факт' as metric, temp_mean as value from mart.weather_daily where obs_date between $__timeFrom()::date and $__timeTo()::date\nunion all\nselect d::date::timestamp at time zone 'Europe/Moscow', 'Норма', n.temp_mean_norm from generate_series($__timeFrom()::date, $__timeTo()::date, interval '1 day') d join mart.climate_norm n on n.day_of_year = extract(doy from d)\nunion all\nselect target_date::timestamp at time zone 'Europe/Moscow', case model_code when 'openmeteo' then 'Open-Meteo' when 'lightgbm' then 'LightGBM' when 'ridge' then 'Ridge' when 'persistence' then 'как вчера' else 'норма (модель)' end, temp_mean from mart.forecast_latest where model_code in ($model)\norder by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "fillOpacity": 0,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisLabel": "°C"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "#e34948",
+                "value": 8
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Факт"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3f3e3b"
+                }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Норма"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#9b9a96"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Open-Meteo"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2a78d6"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LightGBM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6834"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ridge"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#1baf7a"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "как вчера"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eda100"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "норма (модель)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e87ba4"
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 10
+      }
+    },
+    {
+      "type": "table",
+      "title": "В какие дни возможен гололёд?",
+      "description": "Последний прогноз Open-Meteo, приведённый к станции. Риск гололёда — переход через 0 °C при осадках или переохлаждённые осадки.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select (extract(day from target_date)::int || ' ' || (array['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[extract(month from target_date)::int]) as \"Дата\", temp_min as \"t мин, °C\", temp_max as \"t макс, °C\", precip_mm as \"Осадки, мм\", weather_description as \"Погода\", case when zero_crossing then 'да' else 'нет' end as \"Через 0 °C\", case when ice_risk then 'риск' else 'нет' end as \"Гололёд\" from mart.forecast_latest where model_code = 'openmeteo' order by target_date"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—",
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Гололёд"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "риск": {
+                        "color": "#e34948",
+                        "index": 0
+                      },
+                      "нет": {
+                        "color": "transparent",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Через 0 °C"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "да": {
+                        "color": "#eda100",
+                        "index": 0
+                      },
+                      "нет": {
+                        "color": "transparent",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Дата"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t мин, °C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "t макс, °C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Осадки, мм"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Через 0 °C"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Гололёд"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 10
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Насколько теплее или холоднее нормы по месяцам ($year)?",
+      "description": "Среднее отклонение среднесуточной температуры от нормы 1991–2020 годов для каждого месяца выбранного года (фильтр «Год»). Выше нуля — теплее нормы.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select month_name as \"Месяц\", round(avg(temp_anomaly), 1) as \"Отклонение от нормы\" from mart.weather_daily where year = $year group by month, month_name order by month"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#2a78d6",
+                "value": null
+              },
+              {
+                "color": "#eb6834",
+                "value": 0
+              }
+            ]
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "axisSoftMin": -3,
+            "axisSoftMax": 3
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Месяц",
+        "orientation": "vertical",
+        "showValue": "always",
+        "groupWidth": 0.7,
+        "barWidth": 0.9,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 10
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Когда начиналось отопление по годам?",
+      "description": "На сколько дней позже 1 сентября выполнилось условие отопления (5 дней подряд ниже +8 °C). Чем выше столбец, тем позже начался отопительный период.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select year::text as \"Год\", days_after_sep1 as \"Дней после 1 сентября\" from mart.heating_season where heating_start is not null order by year"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#2a78d6"
+          },
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0,
+            "axisLabel": "дней после 1 сентября"
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "Год",
+        "orientation": "vertical",
+        "showValue": "never",
+        "groupWidth": 0.8,
+        "barWidth": 0.9,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": -45,
+        "xTickLabelSpacing": 0
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 8
+      }
+    }
+  ]
+}

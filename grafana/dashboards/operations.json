@@ -1,0 +1,1611 @@
+{
+  "uid": "weather-ops",
+  "title": "Работа системы",
+  "description": "Операционный дашборд: актуальность данных, загрузки, обработка, проверки качества и точность прогнозов",
+  "tags": [
+    "погода",
+    "операции"
+  ],
+  "timezone": "Europe/Moscow",
+  "editable": false,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": false,
+    "quick_ranges": [
+      {
+        "from": "now-30d",
+        "to": "now+8d",
+        "display": "30 дней и прогноз"
+      },
+      {
+        "from": "now-90d",
+        "to": "now+8d",
+        "display": "90 дней и прогноз"
+      },
+      {
+        "from": "now-1y",
+        "to": "now+8d",
+        "display": "Год и прогноз"
+      }
+    ]
+  },
+  "refresh": "1m",
+  "schemaVersion": 41,
+  "version": 1,
+  "fiscalYearStartMonth": 0,
+  "weekStart": "monday",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "погода"
+      ],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "title": "Дашборды"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "source",
+        "label": "Источник",
+        "description": "",
+        "query": "Open-Meteo · история : openmeteo_archive, Open-Meteo · прогноз : openmeteo_forecast, Meteostat · станция : meteostat_daily",
+        "multi": true,
+        "includeAll": false,
+        "options": [
+          {
+            "text": "Open-Meteo · история",
+            "value": "openmeteo_archive",
+            "selected": true
+          },
+          {
+            "text": "Open-Meteo · прогноз",
+            "value": "openmeteo_forecast",
+            "selected": true
+          },
+          {
+            "text": "Meteostat · станция",
+            "value": "meteostat_daily",
+            "selected": true
+          }
+        ],
+        "current": {
+          "text": [
+            "Open-Meteo · история",
+            "Open-Meteo · прогноз",
+            "Meteostat · станция"
+          ],
+          "value": [
+            "openmeteo_archive",
+            "openmeteo_forecast",
+            "meteostat_daily"
+          ]
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Данные свежие?",
+      "description": "Архив Open-Meteo отдаёт данные по вчерашний день, поэтому норма — 1–2 дня. Больше двух — загрузка или обработка не работают.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select (now() at time zone 'Europe/Moscow')::date - max(obs_date) as \"Факт был дней назад\" from mart.weather_daily"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1baf7a",
+                "value": null
+              },
+              {
+                "color": "#e34948",
+                "value": 3
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Сбои загрузки?",
+      "description": "Источники, у которых последняя загрузка закончилась ошибкой или ещё не запускалась.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) filter (where last_status not in ('success', 'skipped') or last_status is null) as \"Источников с ошибкой\" from mart.ops_sources"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1baf7a",
+                "value": null
+              },
+              {
+                "color": "#e34948",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 2,
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Обработка?",
+      "description": "Результат последнего запуска обработки (dbt build).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select case status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else status end as \"Обработка\" from mart.ops_runs where process = 'обработка' order by started_at desc limit 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "успешно": {
+                  "color": "#1baf7a",
+                  "index": 0
+                },
+                "без изменений": {
+                  "color": "#8e8e8e",
+                  "index": 1
+                },
+                "частично": {
+                  "color": "#eda100",
+                  "index": 2
+                },
+                "ошибка": {
+                  "color": "#e34948",
+                  "index": 3
+                },
+                "идёт": {
+                  "color": "#2a78d6",
+                  "index": 4
+                }
+              }
+            }
+          ],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 3,
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Есть критичные?",
+      "description": "Критичные проверки, которые не прошли в последний раз. При таком нарушении следующие шаги обработки не выполняются, и витрины остаются как были.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) as \"Критичных нарушений\" from mart.ops_checks where is_latest and severity = 'critical' and status in ('failed', 'error')"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#1baf7a",
+                "value": null
+              },
+              {
+                "color": "#e34948",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 4,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Что проверить?",
+      "description": "Предупреждения не останавливают обработку, их нужно посмотреть вручную. Строки в карантине не попадают в витрины.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select count(*) filter (where severity = 'warning' and status = 'failed') as \"Предупреждений\", coalesce(sum(failed_rows) filter (where severity = 'quarantine' and status = 'failed'), 0) as \"Строк в карантине\" from mart.ops_checks where is_latest"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Дата прогноза?",
+      "description": "Дата выпуска последнего прогноза собственных моделей (команда forecast).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select (extract(day from max(issue_date))::int || ' ' || (array['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[extract(month from max(issue_date))::int]) as \"Выпуск\" from mart.forecast_latest where model_code <> 'openmeteo'"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "noValue": "нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "wideLayout": true,
+        "showPercentChange": false
+      },
+      "id": 6,
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "table",
+      "title": "Что с каждым источником?",
+      "description": "Отметка загрузки — дата, по которую данные источника уже есть в базе. «Без успеха» — сколько часов прошло с последней успешной загрузки; больше 48 часов без успешной загрузки — повод разбираться.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select case source_code when 'openmeteo_archive' then 'Open-Meteo · история' when 'openmeteo_forecast' then 'Open-Meteo · прогноз' else 'Meteostat · станция' end as \"Источник\", to_char(loaded_until, 'DD.MM.YYYY') as \"Загружено по\", case last_status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else last_status end as \"Результат\", to_char(last_finished_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Когда\", round(hours_since_success, 1) as \"Без успеха, ч\", last_error as \"Ошибка\" from mart.ops_sources order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "успешно": {
+                        "color": "#1baf7a",
+                        "index": 0
+                      },
+                      "без изменений": {
+                        "color": "#8e8e8e",
+                        "index": 1
+                      },
+                      "частично": {
+                        "color": "#eda100",
+                        "index": 2
+                      },
+                      "ошибка": {
+                        "color": "#e34948",
+                        "index": 3
+                      },
+                      "идёт": {
+                        "color": "#2a78d6",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Без успеха, ч"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "#1baf7a",
+                      "value": null
+                    },
+                    {
+                      "color": "#e34948",
+                      "value": 48
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Источник"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Загружено по"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Когда"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Без успеха, ч"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Без успеха, ч"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 7,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 6
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Сколько было загрузок и с каким результатом?",
+      "description": "Число загрузок по дням для выбранных источников (фильтр «Источник»).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select date_trunc('day', started_at at time zone 'Europe/Moscow') at time zone 'Europe/Moscow' as time, case status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else status end as metric, count(*) as value from mart.ops_loads where $__timeFilter(started_at) and source_code in ($source) group by 1, 2 order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "barAlignment": 0
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "успешно"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#1baf7a"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "без изменений"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "частично"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eda100"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ошибка"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e34948"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "идёт"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2a78d6"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 8,
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 6
+      }
+    },
+    {
+      "type": "table",
+      "title": "Как прошли последние загрузки?",
+      "description": "Журнал загрузок (meta.load_log): сколько было запросов к источнику, сколько повторов после сбоев, сколько пришло новых данных.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select load_id as \"№\", case source_code when 'openmeteo_archive' then 'Open-Meteo · история' when 'openmeteo_forecast' then 'Open-Meteo · прогноз' else 'Meteostat · станция' end as \"Источник\", to_char(started_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Начало\", round(duration_s, 1) as \"Секунд\", case status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else status end as \"Результат\", to_char(period_from, 'DD.MM.YYYY') || ' … ' || to_char(period_to, 'DD.MM.YYYY') as \"Период\", requests as \"Запросов\", retries as \"Повторов\", payloads_new as \"Новых ответов\", payloads_invalid as \"С ошибкой\", case trigger when 'schedule' then 'по расписанию' else 'вручную' end as \"Кто запустил\", error_message as \"Ошибка\" from mart.ops_loads where $__timeFilter(started_at) and source_code in ($source) order by load_id desc limit 50"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "успешно": {
+                        "color": "#1baf7a",
+                        "index": 0
+                      },
+                      "без изменений": {
+                        "color": "#8e8e8e",
+                        "index": 1
+                      },
+                      "частично": {
+                        "color": "#eda100",
+                        "index": 2
+                      },
+                      "ошибка": {
+                        "color": "#e34948",
+                        "index": 3
+                      },
+                      "идёт": {
+                        "color": "#2a78d6",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "№"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Источник"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Начало"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Секунд"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Период"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Запросов"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Повторов"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Новых ответов"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "С ошибкой"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Кто запустил"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Секунд"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
+      "type": "table",
+      "title": "Какие процессы запускались?",
+      "description": "Все запуски: загрузка, обработка (dbt), оценка качества моделей и прогноз.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select process as \"Процесс\", run_id as \"№\", to_char(started_at at time zone 'Europe/Moscow', 'DD.MM.YYYY HH24:MI') as \"Начало\", round(extract(epoch from finished_at - started_at)::numeric, 1) as \"Секунд\", case status when 'success' then 'успешно' when 'skipped' then 'без изменений' when 'partial' then 'частично' when 'failed' then 'ошибка' when 'running' then 'идёт' else status end as \"Результат\", details as \"Подробности\", error_message as \"Ошибка\" from mart.ops_runs where $__timeFilter(started_at) order by started_at desc limit 30"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "успешно": {
+                        "color": "#1baf7a",
+                        "index": 0
+                      },
+                      "без изменений": {
+                        "color": "#8e8e8e",
+                        "index": 1
+                      },
+                      "частично": {
+                        "color": "#eda100",
+                        "index": 2
+                      },
+                      "ошибка": {
+                        "color": "#e34948",
+                        "index": 3
+                      },
+                      "идёт": {
+                        "color": "#2a78d6",
+                        "index": 4
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Процесс"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "№"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Начало"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Секунд"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Результат"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Подробности"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Секунд"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
+      "type": "table",
+      "title": "Какие проверки качества не прошли?",
+      "description": "Последний результат каждой проверки, которая нашла нарушения. Проверки — тесты dbt.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select rule_code as \"Проверка\", check_type as \"Тип\", case severity when 'critical' then 'критичная' when 'quarantine' then 'карантин' else 'предупреждение' end as \"Уровень\", failed_rows as \"Строк\", target_table as \"Таблица\", coalesce(message, example::text) as \"Пример\" from mart.ops_checks where is_latest and status <> 'passed' order by severity, failed_rows desc"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Уровень"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "критичная": {
+                        "color": "#e34948",
+                        "index": 0
+                      },
+                      "карантин": {
+                        "color": "#eda100",
+                        "index": 1
+                      },
+                      "предупреждение": {
+                        "color": "#8e8e8e",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Проверка"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Тип"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Уровень"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Строк"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Таблица"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 6
+      }
+    },
+    {
+      "type": "barchart",
+      "title": "Насколько точны модели прогноза на тесте?",
+      "description": "Средняя абсолютная ошибка моделей на тестовом периоде (с 2022 года) по горизонтам прогноза — из последней оценки качества (команда evaluate).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select horizon::text || ' сут.' as \"Горизонт\", max(mae) filter (where model_code = 'persistence') as \"как вчера\", max(mae) filter (where model_code = 'climatology') as \"норма (модель)\", max(mae) filter (where model_code = 'ridge') as \"Ridge\", max(mae) filter (where model_code = 'lightgbm') as \"LightGBM\" from mart.model_quality where split = 'test' group by horizon order by horizon"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "custom": {
+            "fillOpacity": 85,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Open-Meteo"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#2a78d6"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LightGBM"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eb6834"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ridge"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#1baf7a"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "как вчера"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#eda100"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "норма (модель)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e87ba4"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Горизонт",
+        "orientation": "vertical",
+        "showValue": "never",
+        "groupWidth": 0.75,
+        "barWidth": 0.95,
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 12,
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "table",
+      "title": "Как прогнозы совпали с фактом?",
+      "description": "Сохранённые прогнозы, день которых уже наступил: насколько они ошиблись. Таблица наполняется по мере работы системы, по ней видно, кто точнее на новых днях — свои модели или Open-Meteo.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "weather-db"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "weather-db"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "select case model_code when 'openmeteo' then 'Open-Meteo' when 'lightgbm' then 'LightGBM' when 'ridge' then 'Ridge' when 'persistence' then 'как вчера' else 'норма (модель)' end as \"Прогноз\", count(*) as \"Прогнозов с фактом\", round(avg(abs_error), 2) as \"Средняя ошибка, °C\", round(avg(error), 2) as \"Смещение, °C\", round(100 * avg(threshold_correct::int)) as \"Порог +8 °C угадан, %\" from mart.forecast_error where target_date between $__timeFrom()::date and $__timeTo()::date group by model_code order by 3"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": true
+          },
+          "noValue": "пока нет прогнозов, день которых уже наступил"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "id": 13,
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      }
+    }
+  ]
+}

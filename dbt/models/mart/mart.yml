@@ -67,3 +67,28 @@ models:
       - name: threshold_accuracy
         description: Доля дней, где прогноз и факт одинаково попали выше или ниже порога отопления
 
+  - name: heating_season
+    description: Начало отопительного периода по годам — первый день с августа, когда выполнилось условие отопления
+    columns:
+      - name: year
+        description: Год
+        data_tests:
+          - unique:
+              name: heating_season_key
+              description: В таблице одна строка на год
+              config:
+                severity: error
+      - name: heating_start
+        description: Первый день, когда выполнилось условие начала отопления; пусто — ещё не выполнилось
+      - name: days_after_sep1
+        description: На сколько дней позже 1 сентября началось отопление (меньше нуля — раньше)
+
+  - name: ops_sources
+    description: Состояние источников — отметка загрузки, последняя загрузка, часов с последней успешной
+  - name: ops_loads
+    description: Журнал загрузок по источникам с длительностью и триггером запуска
+  - name: ops_runs
+    description: Все запуски процессов — загрузка, обработка, оценка моделей, прогноз
+  - name: ops_checks
+    description: Результаты проверок качества; is_latest — последний результат каждой проверки
+

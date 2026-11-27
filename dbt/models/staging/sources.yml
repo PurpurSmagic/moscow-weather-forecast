@@ -15,8 +15,20 @@ sources:
   - name: meta
     description: Служебные таблицы загрузки и моделей прогноза
     tables:
+      - name: source
+        description: Справочник источников данных
+      - name: watermark
+        description: Отметки загрузки — по какую дату данные источника уже загружены
+      - name: pipeline_run
+        description: Запуски загрузки (одна загрузка — все источники)
       - name: load_log
         description: Журнал загрузок по источникам
+      - name: transform_run
+        description: Запуски обработки (dbt build)
+      - name: transform_step
+        description: Шаги обработки — модели, справочники и снапшоты dbt
+      - name: dq_result
+        description: Результаты проверок качества данных
       - name: source_schema
         description: Реестр схем источников (какие поля приходили и когда)
       - name: model_run
